@@ -11,7 +11,9 @@ font = py.font.SysFont(None, 35)
 
 red = [255, 0, 0]
 green = [0, 255, 0]
+dark_green = [0, 200, 0]
 blue = [0, 0, 255]
+purple = [128, 0, 128]
 gray = [128, 128, 128]
 black = [0, 0, 0]
 white = [255, 255, 255]
@@ -61,7 +63,7 @@ class Player:
         self.vel_x, self.vel_y = 0, 0
         self.color = color
         self.direction = 1
-        self.speed = 5
+        self.speed = 1.5
         self.controls = controls
         self.image = draw_player(self.color)
         self.rect = self.image.get_rect(center=(x, y))
@@ -160,13 +162,12 @@ class E1:
         self.rect.y = round(self.y)
     def draw(self, scroll_x, scroll_y):
         screen.blit(self.image, (round(self.rect.x - scroll_x), round(self.rect.y - scroll_y)))
-
 class E2:
     def __init__(self, x, y, color):
         self.x, self.y = x, y
         self.vel_x, self.vel_y = 0, 0
         self.color = color
-        self.speed = 3
+        self.speed = random.uniform(2, 3)
         self.direction = random.randint(1, 4)
         self.image = draw_enemy(color)
         self.rect = self.image.get_rect(center = (x, y))
@@ -215,7 +216,6 @@ class E2:
         self.rect.y = round(self.y)
     def draw(self, scroll_x, scroll_y):
         screen.blit(self.image, (round(self.rect.x - scroll_x), round(self.rect.y - scroll_y)))
-
 class Projectile:
     def __init__(self, x, y, color):
         self.x, self.y = x, y
@@ -288,17 +288,16 @@ def explode(x, y, color):
     for _ in range(25):
         particles.append(Particle(x, y, color))
     return particles
-
 def reset_game():
     x, y, scrollx, scrolly, gamestate, score = 100, level_height/2, 0, 0, 'playing', 0
     e1_list = []
     e2_list = []
     player_proj = []
-    for i in range(0):
+    for i in range(15):
         spawn_e1 = random.randint(1, 2)
-        e1_list.append(E1(random.randint(0, level_width + width), 0 if spawn_e1 == 1 else level_height + width, blue))
-    for i in range(1):
-        e2_list.append(E2(200, level_height/2, white))
+        e1_list.append(E1(random.randint(0, level_width + width), 0 if spawn_e1 == 1 else level_height + height, blue))
+    for i in range(10):
+        e2_list.append(E2(random.randint(0, level_width + width), 0 if spawn_e1 == 1 else level_height + height, purple))
     return x, y, scrollx, scrolly, gamestate, score, e1_list, e2_list, player_proj
 
 level_width, level_height = 1000, 1000
@@ -316,7 +315,7 @@ for wall in walls[:]:
         wall.x += 10
         wall.y -= 10
 player_proj = []
-bg = draw_bg(width, height, green, green)
+bg = draw_bg(width, height, green, purple)
 counter = 0
 shot_count = -5
 particles = []
@@ -355,6 +354,20 @@ while run:
                     break
         for e in e2_list[:]:
             e.update()
+            for p in player_proj[:]:
+                offset_x = p.rect.x - e.rect.x
+                offset_y = p.rect.y - e.rect.y
+                if e.mask.overlap(p.mask, (offset_x, offset_y)):
+                    if e in e2_list:
+                        e2_list.remove(e)
+                    if p in player_proj:
+                        player_proj.remove(p)
+                    score += 1
+                    particles.extend(explode(e.rect.centerx, e.rect.centery, e.color))
+                    spawn_e1 = random.randint(1, 2)
+                    e1_list.append(E2(random.randint(0, level_width), (0 if spawn_e1 == 1 else level_height), purple))
+                    break
+
         target_scroll_x = player.rect.x - (width // 2)
         target_scroll_y = player.rect.y - (height // 2)
         scroll_x += (target_scroll_x - scroll_x) // 10
@@ -376,6 +389,12 @@ while run:
         elif player.y > level_height + height:
             player.y = level_height + height
         for e in e1_list:
+            offset_x = e.rect.x - player.rect.x
+            offset_y = e.rect.y - player.rect.y
+            if player.mask.overlap(e.mask, (offset_x, offset_y)):
+                gamestate = 'lose'
+                particles.extend(explode(player.rect.centerx, player.rect.centery, player.color))
+        for e in e2_list:
             offset_x = e.rect.x - player.rect.x
             offset_y = e.rect.y - player.rect.y
             if player.mask.overlap(e.mask, (offset_x, offset_y)):
