@@ -61,7 +61,7 @@ class Player:
         self.vel_x, self.vel_y = 0, 0
         self.color = color
         self.direction = 1
-        self.speed = 1.5
+        self.speed = 5
         self.controls = controls
         self.image = draw_player(self.color)
         self.rect = self.image.get_rect(center=(x, y))
@@ -120,7 +120,7 @@ class Player:
         self.rect.y = round(self.y)
     def draw(self, scroll_x, scroll_y):
         screen.blit(self.image, (round(self.rect.x - scroll_x), round(self.rect.y - scroll_y)))
-class Enemy:
+class E1:
     def __init__(self, x, y, color):
         self.x, self.y = x, y
         self.vel_x, self.vel_y = 0, 0
@@ -156,6 +156,61 @@ class Enemy:
                 elif self.vel_y > 0 and self.rect.centery < wall.rect.top:
                     self.rect.bottom = wall.rect.top
                     self.y = self.rect.y
+        self.rect.x = round(self.x)
+        self.rect.y = round(self.y)
+    def draw(self, scroll_x, scroll_y):
+        screen.blit(self.image, (round(self.rect.x - scroll_x), round(self.rect.y - scroll_y)))
+
+class E2:
+    def __init__(self, x, y, color):
+        self.x, self.y = x, y
+        self.vel_x, self.vel_y = 0, 0
+        self.color = color
+        self.speed = 3
+        self.direction = random.randint(1, 4)
+        self.image = draw_enemy(color)
+        self.rect = self.image.get_rect(center = (x, y))
+        self.mask = py.mask.from_surface(self.image)
+    def update(self):
+        if self.direction == 1:
+            self.vel_x = self.speed * -60
+        elif self.direction == 2:
+            self.vel_y = self.speed * -60
+        elif self.direction == 3:
+            self.vel_x = self.speed * 60
+        else:
+            self.vel_y = self.speed * 60
+        self.x += self.vel_x * dt
+        self.y += self.vel_y * dt
+        for wall in walls:
+            offset_x = wall.rect.x - self.rect.x
+            offset_y = wall.rect.y - self.rect.y
+            if self.mask.overlap(wall.mask, (offset_x, offset_y)):
+                if self.vel_x < 0 and self.rect.centerx > wall.rect.right:
+                    self.rect.left = wall.rect.right
+                    self.x = self.rect.x
+                elif self.vel_x > 0 and self.rect.centerx < wall.rect.left:
+                    self.rect.right = wall.rect.left
+                    self.x = self.rect.x
+                if self.vel_y < 0 and self.rect.centery > wall.rect.bottom:
+                    self.rect.top = wall.rect.bottom
+                    self.y = self.rect.y
+                elif self.vel_y > 0 and self.rect.centery < wall.rect.top:
+                    self.rect.bottom = wall.rect.top
+                    self.y = self.rect.y
+                self.direction = random.randint(1, 4)
+        if self.x < 0:
+            self.x = 0
+            self.direction = random.randint(1, 4)
+        elif self.x > level_width + width:
+            self.x = level_width + width
+            self.direction = random.randint(1, 4)
+        if self.y < 0:
+            self.y = 0
+            self.direction = random.randint(1, 4)
+        elif self.y > level_height + height:
+            self.y = level_height + height
+            self.direction = random.randint(1, 4)
         self.rect.x = round(self.x)
         self.rect.y = round(self.y)
     def draw(self, scroll_x, scroll_y):
@@ -237,24 +292,29 @@ def explode(x, y, color):
 def reset_game():
     x, y, scrollx, scrolly, gamestate, score = 100, level_height/2, 0, 0, 'playing', 0
     e1_list = []
+    e2_list = []
     player_proj = []
-    for i in range(15):
+    for i in range(0):
         spawn_e1 = random.randint(1, 2)
-        e1_list.append(Enemy(random.randint(0, level_width + width), 0 if spawn_e1 == 1 else level_height + width, blue))
-    return x, y, scrollx, scrolly, gamestate, score, e1_list, player_proj
+        e1_list.append(E1(random.randint(0, level_width + width), 0 if spawn_e1 == 1 else level_height + width, blue))
+    for i in range(1):
+        e2_list.append(E2(200, level_height/2, white))
+    return x, y, scrollx, scrolly, gamestate, score, e1_list, e2_list, player_proj
 
 level_width, level_height = 1000, 1000
 controls = {'left': py.K_LEFT, 'right': py.K_RIGHT, 'up': py.K_UP, 'down': py.K_DOWN, 'shoot': py.K_SPACE}
 player = Player(250, 250, red, controls)
-player.x, player.y, scroll_x, scroll_y, gamestate, score, e1_list, player_proj = reset_game()
+player.x, player.y, scroll_x, scroll_y, gamestate, score, e1_list, e2_list, player_proj = reset_game()
 walls = []
 wall_count = 75
 for i in range(wall_count):
     walls.append(Wall(((level_width + (width))/wall_count * i + random.randint(0, round((level_width+(width))/wall_count))), random.randint(0, (level_height+width)), gray))
 for wall in walls[:]:
-    if wall.rect.colliderect(player):
-        wall.x += 50
-        wall.y += 50
+    while 1:
+        if not (wall.rect.colliderect(player)):
+            break
+        wall.x += 10
+        wall.y -= 10
 player_proj = []
 bg = draw_bg(width, height, green, green)
 counter = 0
@@ -291,20 +351,30 @@ while run:
                     score += 1
                     particles.extend(explode(e.rect.centerx, e.rect.centery, e.color))
                     spawn_e1 = random.randint(1, 2)
-                    e1_list.append(Enemy(random.randint(0, level_width), (0 if spawn_e1 == 1 else level_height), blue))
+                    e1_list.append(E1(random.randint(0, level_width), (0 if spawn_e1 == 1 else level_height), blue))
                     break
+        for e in e2_list[:]:
+            e.update()
         target_scroll_x = player.rect.x - (width // 2)
         target_scroll_y = player.rect.y - (height // 2)
         scroll_x += (target_scroll_x - scroll_x) // 10
         scroll_y += (target_scroll_y - scroll_y) // 10
         if scroll_x < 0:
             scroll_x = 0
+        elif scroll_x > level_width:
+            scroll_x = level_width
         if scroll_y < 0:
             scroll_y = 0
-        if scroll_x > level_width:
-            scroll_x = level_width
-        if scroll_y > level_height:
+        elif scroll_y > level_height:
             scroll_y = level_height
+        if player.x < 0:
+            player.x = 1
+        elif player.x > level_width + width:
+            player.x = level_width + width
+        if player.y < 0:
+            player.y = 0
+        elif player.y > level_height + height:
+            player.y = level_height + height
         for e in e1_list:
             offset_x = e.rect.x - player.rect.x
             offset_y = e.rect.y - player.rect.y
@@ -314,7 +384,7 @@ while run:
         text = font.render(f"Score: {score}", True, black)
     if gamestate == 'lose':
         if keys[py.K_r]:
-            player.x, player.y, scroll_x, scroll_y, gamestate, score, e1_list, player_proj = reset_game()
+            player.x, player.y, scroll_x, scroll_y, gamestate, score, e1_list, e2_list, player_proj = reset_game()
         text = font.render(f"Game over. Score: {score}", True, black)
     for p in particles:
         p.update(dt)
@@ -325,6 +395,8 @@ while run:
     if gamestate == 'playing':
         player.draw(scroll_x, scroll_y)
     for e in e1_list:
+        e.draw(scroll_x, scroll_y)
+    for e in e2_list:
         e.draw(scroll_x, scroll_y)
     for p in player_proj:
         p.draw(scroll_x, scroll_y)
