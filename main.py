@@ -17,10 +17,11 @@ purple = [128, 0, 128]
 gray = [128, 128, 128]
 black = [0, 0, 0]
 white = [255, 255, 255]
+gold = [255, 215, 0]
 
 def draw_wall(color):
-    wall_surf = py.Surface((50, 50), py.SRCALPHA).convert_alpha()
-    wall_points = [(0, 0), (0, 50), (50, 50), (50, 0)]
+    wall_surf = py.Surface((51, 51), py.SRCALPHA).convert_alpha()
+    wall_points = [(5, 0), (0, 5), (0, 45), (5, 50), (45, 50), (50, 45), (50, 5), (45, 0)]
     py.draw.polygon(wall_surf, color, wall_points)
     return wall_surf
 def draw_bg(w, h, c_1, c_2):
@@ -49,6 +50,11 @@ def draw_particle(color):
     p_points = [(0, 2), (2, 0), (4, 2), (2, 4)]
     py.draw.polygon(p_surf, color, p_points)
     return p_surf
+def draw_goal(color):
+    goal_surf = py.Surface((20, 100), py.SRCALPHA).convert_alpha()
+    goal_points = [(5, 0), (15, 0), (20, 5), (20, 95), (15, 100), (5, 100), (0, 95), (0, 5)]
+    py.draw.polygon(goal_surf, color, goal_points)
+    return goal_surf
 class Wall:
     def __init__(self, x, y, color):
         self.x, self.y = float(x), float(y)
@@ -282,6 +288,14 @@ class Particle:
     def draw(self, scroll_x, scroll_y):
         if self.size > 0:
             screen.blit(self.image, (round(self.x - scroll_x), round(self.y - scroll_y)))
+class Goal:
+    def __init__(self, x, y, color):
+        self.x, self.y = float(x), float(y)
+        self.image = draw_goal(color)
+        self.rect = self.image.get_rect(center=(x, y))
+        self.mask = py.mask.from_surface(self.image)
+    def draw(self, scroll_x, scroll_y):
+        screen.blit(self.image, (round(self.rect.x - scroll_x), round(self.rect.y - scroll_y)))
 
 def explode(x, y, color):
     particles = []
@@ -306,11 +320,14 @@ player = Player(250, 250, red, controls)
 player.x, player.y, scroll_x, scroll_y, gamestate, score, e1_list, e2_list, player_proj = reset_game()
 walls = []
 wall_count = 75
+goal = Goal(level_width + width - 50, random.randint(0, level_height + height), gold)
 for i in range(wall_count):
-    walls.append(Wall(((level_width + (width))/wall_count * i + random.randint(0, round((level_width+(width))/wall_count))), random.randint(0, (level_height+width)), gray))
+    walls.append(Wall(((level_width + width)/wall_count * i + random.randint(0, round((level_width+width)/wall_count))), random.randint(0, (level_height+width)), gray))
 for wall in walls[:]:
     while 1:
         if not (wall.rect.colliderect(player)):
+            break
+        if not (wall.rect.colliderect(goal)):
             break
         wall.x += 10
         wall.y -= 10
@@ -350,7 +367,7 @@ while run:
                     score += 1
                     particles.extend(explode(e.rect.centerx, e.rect.centery, e.color))
                     spawn_e1 = random.randint(1, 2)
-                    e1_list.append(E1(random.randint(0, level_width), (0 if spawn_e1 == 1 else level_height), blue))
+                    e1_list.append(E1(random.randint(0, level_width + width), (0 if spawn_e1 == 1 else level_height + height), blue))
                     break
         for e in e2_list[:]:
             e.update()
@@ -364,8 +381,8 @@ while run:
                         player_proj.remove(p)
                     score += 1
                     particles.extend(explode(e.rect.centerx, e.rect.centery, e.color))
-                    spawn_e1 = random.randint(1, 2)
-                    e1_list.append(E2(random.randint(0, level_width), (0 if spawn_e1 == 1 else level_height), purple))
+                    spawn_e2 = random.randint(1, 2)
+                    e2_list.append(E2(random.randint(0, level_width + width), (0 if spawn_e2 == 1 else level_height + height), purple))
                     break
 
         target_scroll_x = player.rect.x - (width // 2)
@@ -394,6 +411,18 @@ while run:
             if player.mask.overlap(e.mask, (offset_x, offset_y)):
                 gamestate = 'lose'
                 particles.extend(explode(player.rect.centerx, player.rect.centery, player.color))
+        offset_x = goal.rect.x - player.rect.x
+        offset_y = goal.rect.y - player.rect.y
+        if player.mask.overlap(goal.mask, (offset_x, offset_y)):
+            gamestate = 'win'
+            for e in e1_list[:]:
+                e1_list.remove(e)
+                particles.extend(explode(e.rect.centerx, e.rect.centery, e.color))
+                score += 1
+            for e in e2_list[:]:
+                e2_list.remove(e)
+                particles.extend(explode(e.rect.centerx, e.rect.centery, e.color))
+                score += 1
         for e in e2_list:
             offset_x = e.rect.x - player.rect.x
             offset_y = e.rect.y - player.rect.y
@@ -405,13 +434,17 @@ while run:
         if keys[py.K_r]:
             player.x, player.y, scroll_x, scroll_y, gamestate, score, e1_list, e2_list, player_proj = reset_game()
         text = font.render(f"Game over. Score: {score}", True, black)
+    if gamestate == 'win':
+        if keys[py.K_r]:
+            player.x, player.y, scroll_x, scroll_y, gamestate, score, e1_list, e2_list, player_proj = reset_game()
+        text = font.render(f"Game over. Score: {score}", True, black)
     for p in particles:
         p.update(dt)
     particles = [p for p in particles if p.size > 0]
     screen.blit(bg, (0, 0))
     for wall in walls:
         wall.draw(scroll_x, scroll_y)
-    if gamestate == 'playing':
+    if gamestate == 'playing' or gamestate == 'win':
         player.draw(scroll_x, scroll_y)
     for e in e1_list:
         e.draw(scroll_x, scroll_y)
@@ -421,6 +454,7 @@ while run:
         p.draw(scroll_x, scroll_y)
     for p in particles:
         p.draw(scroll_x, scroll_y)
+    goal.draw(scroll_x, scroll_y)
     screen.blit(text, (10, 10))
     py.display.update()
 
